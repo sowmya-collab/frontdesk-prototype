@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ask Front Desk</title>
+  <style>
+    body {
+      background-color: #f9fafb;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .card {
+      background: white;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      width: 400px;
+      text-align: center;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background-color: #0d6efd;
+      color: white;
+      padding: 10px;
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #0b5ed7;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>💬 Ask Front Desk</h2>
+    <form id="askForm">
+      <label>Your Name</label>
+      <input type="text" id="caller" placeholder="Enter your name" required>
+
+      <label>Your Question</label>
+      <textarea id="question" placeholder="e.g., What are your salon’s working hours on weekends?" required></textarea>
+
+      <button type="submit">Submit</button>
+    </form>
+    <p id="responseMsg" style="color: green; margin-top: 10px;"></p>
+  </div>
+
+  <script>
+    document.getElementById("askForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const caller = document.getElementById("caller").value;
+      const question = document.getElementById("question").value;
+
+      const res = await fetch("/api/call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caller, question_text: question })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        if (data.status === "answered_from_kb") {
+          document.getElementById("responseMsg").innerText = "✅ AI answered from knowledge base: " + data.answer;
+        } else if (data.status === "escalated") {
+          document.getElementById("responseMsg").innerText = "🕒 Your question was sent to a supervisor. You’ll get a reply soon.";
+        }
+      } else {
+        document.getElementById("responseMsg").innerText = "❌ Error: " + (data.error || "Something went wrong");
+      }
+
+      // Optional: clear form after submit
+      e.target.reset();
+    });
+  </script>
+</body>
+</html>

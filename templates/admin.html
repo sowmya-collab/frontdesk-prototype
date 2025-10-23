@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Supervisor UI - Human-in-the-Loop</title>
+    <meta charset="utf-8">
+    <style>
+      body { font-family: Arial, sans-serif; margin: 20px; }
+      .container { display:flex; gap:20px; }
+      .pane { border:1px solid #ddd; padding:12px; border-radius:6px; width:48%; }
+      h2 { margin-top:0 }
+      .req { border-bottom:1px solid #eee; padding:8px 0; }
+      button { padding:6px 10px; cursor:pointer; }
+      textarea { width:100%; height:80px; }
+      input[type="text"] { width:100%; padding:6px; }
+    </style>
+  </head>
+  <body>
+    <h1>Supervisor UI (Demo)</h1>
+    <p>Pending requests are shown below. Click a request to answer it.</p>
+
+    <div class="container">
+      <div class="pane" id="pending-pane">
+        <h2>Pending Requests</h2>
+        <div id="pending-list">Loading...</div>
+      </div>
+
+      <div class="pane">
+        <h2>Answer / Resolve</h2>
+        <div id="selected">Select a pending request to populate this form.</div>
+        <div id="answer-form" style="display:none;">
+          <p><strong>Request ID:</strong> <span id="hf-id"></span></p>
+          <p><strong>Caller:</strong> <span id="hf-caller"></span></p>
+          <p><strong>Question:</strong></p>
+          <div id="hf-question" style="background:#f9f9f9;padding:8px;border-radius:4px"></div>
+          <p><label>Supervisor name:<br><input id="supervisor-name" type="text" value="Admin"></label></p>
+          <p><label>Answer:<br><textarea id="supervisor-answer"></textarea></label></p>
+          <p><label><input id="add-to-kb" type="checkbox"> Add answer to KB</label></p>
+          <p><label>KB pattern (optional):<br><input id="kb-pattern" type="text" placeholder="pattern for future questions"></label></p>
+          <p><button id="submit-answer">Submit Answer</button></p>
+          <p id="result-msg" style="color:green"></p>
+        </div>
+      </div>
+    </div>
+
+    <hr>
+    <h2>Learned Answers (Knowledge Base)</h2>
+    <div id="kb-list">Loading...</div>
+
+    <script>
+      async function loadPending(){
+        const res = await fetch('/api/help_requests?status=pending');
+        const items = await res.json();
+        const cont = document.getElementById('pending-list');
+        if(items.length===0){ cont.innerHTML = '<p>No pending requests.</p>'; return; }
+        cont.innerHTML = '';
+        items.forEach(it=>{
+          const d = document.createElement('div');
+          d.className = 'req';
+          d.innerHTML = `<strong>${it.caller}</strong> <em>(${new Date(it.created_at).toLocaleString()})</em><div>${it.question_text}</div><div style="margin-top:6px"><button data-id="${it.id}" class="pick">Answer</button></div>`;
+          cont.appendChild(d);
+        });
+        document.querySelectorAll('.pick').forEach(btn=>{
+          btn.onclick = ()=>pickRequest(btn.getAttribute('data-id'));
+        });
+      }
+
+      async function loadKB(){
+        const res = await fetch('/api/kb');
+        const it = await res.json();
+        const el = document.getElementById('kb-list');
+        if(it.length===0){ el.innerHTML = '<p>No learned answers yet.</p>'; return; }
+        el.innerHTML = '<ul>' + it.map(k=>`<li><strong>${k.pattern}</strong> → ${k.answer}</li>`).join('') + '</ul>';
+      }
+
+      async function pickRequest(id){
+        const res = await fetch('/api/help_requests');
+        const all = await res.json();
+        const hr = all.find(x=>x.id===id);
+        if(!hr) return alert('not found');
+        document.getElementById('selected').style.display='none';
+        document.getElementById('answer-form').style.display='block';
+        document.getElementById('hf-id').innerText = hr.id;
+        document.getElementById('hf-caller').innerText = hr.caller;
+        document.getElementById('hf-question').innerText = hr.question_text;
+        document.getElementById('supervisor-answer').value = '';
+        document.getElementById('result-msg').innerText = '';
+      }
+
+      document.getElementById('submit-answer').onclick = async ()=>{
+        const id = document.getElementById('hf-id').innerText;
+        const payload = {
+          supervisor: document.getElementById('supervisor-name').value,
+          answer: document.getElementById('supervisor-answer').value,
+          add_to_kb: document.getElementById('add-to-kb').checked,
+          kb_pattern: document.getElementById('kb-pattern').value
+        };
+        if(!payload.answer) return alert('Please enter an answer.');
+        const res = await fetch('/api/supervise/' + id, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const j = await res.json();
+        if(res.ok){
+          document.getElementById('result-msg').innerText = 'Answer submitted — caller will be notified (simulated).';
+          loadPending(); loadKB();
+        } else {
+          alert('Error: ' + (j.error || 'unknown'));
+        }
+      };
+
+      loadPending(); loadKB();
+      setInterval(()=>{ loadPending(); loadKB(); }, 20000);
+    </script>
+  </body>
+</html>
