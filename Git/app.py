@@ -300,7 +300,7 @@ ADMIN_TEMPLATE = """
         document.getElementById('hf-id').innerText = hr.id;
         document.getElementById('hf-caller').innerText = hr.caller;
         document.getElementById('hf-question').innerText = hr.question_text;
-        document.getElementById('supervisor-answer').value = '';
+        document.getElementById('supervisor-answer').value = '';git pull origin main --rebase
         document.getElementById('result-msg').innerText = '';
       }
       document.getElementById('submit-answer').onclick = async ()=>{
